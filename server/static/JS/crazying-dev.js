@@ -13,7 +13,7 @@
     var API = CFG.api || '';
     var ASSETS = CFG.assets || '';
     var IMG = CFG.img || '';
-    var AUDIO = CFG.audio || 'https://assets.crazying-dev.top';
+    var AUDIO = CFG.audio || '/assets';
 
     /* ------------------------------------------------------------------
      * 小工具
@@ -580,7 +580,7 @@
                 if (a) a.textContent = data.auto || '林';
                 if (d) d.textContent = data.date || '';
                 if (av) {
-                    av.src = normalizeUrl(data.avter) || (IMG + '/leaf-catlin.com/me.png');
+                    av.src = normalizeUrl(data.avter) || (IMG + '/crazying-dev.top/me.png');
                     av.alt = data.auto || '林';
                 }
                 if (body) body.innerHTML = data.text || '<p>这篇文章还没有内容喵～</p>';

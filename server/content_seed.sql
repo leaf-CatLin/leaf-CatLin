@@ -23,7 +23,7 @@ ON CONFLICT DO NOTHING;
 
 INSERT INTO site_friends (name, site, avatar, about, sort_order)
 VALUES
-    ('Jack', 'https://github.com/Jack_Tyla', 'https://img.crazying-dev.top/Friend/Jack-Tyla.png', '', 1),
+    ('Jack', 'https://github.com/Jack_Tyla', '/img/Friend/Jack-Tyla.png', '', 1),
     ('路狐羽', 'https://navifox.net', 'https://www.navifox.net/favicon.ico', '', 2),
     ('UnknownMp', 'https://www.unknownmp.top/', 'https://cdn.unknownmp.top/website/logo.jpg', '', 3),
     ('孤久', 'https://zcx0217.qzz.io/', 'https://zcx0217.qzz.io/images/favicon.png', '', 4)

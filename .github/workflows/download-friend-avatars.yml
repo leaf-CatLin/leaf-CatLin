@@ -1,0 +1,73 @@
+name: Download Friend Avatars
+
+on:
+  push:
+    paths:
+      - '.github/workflows/friend.json'
+  schedule:
+    - cron: "0 3 * * *"  # 每天凌晨3点运行
+  workflow_dispatch:      # 支持手动触发
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install jq
+        run: sudo apt-get update && sudo apt-get install -y jq
+
+      - name: Download friend avatars
+        run: |
+          # 友链头像已随 img 仓库合并进主仓库 img/Friend/（对外 /img/Friend/...）
+          mkdir -p img/Friend
+
+          # 读取 friend.json 中的 URL 列表
+          cat .github/workflows/friend.json | jq -r '.[]' | while IFS= read -r url; do
+            # 跳过空值
+            [[ -z "$url" ]] && continue
+
+            # 提取文件名
+            filename=$(basename "$url")
+            filepath="img/Friend/$filename"
+
+            echo "Downloading: $url -> $filepath"
+
+            # 下载图片，失败时打印错误但不中断
+            if curl -L -s -o "$filepath" --fail-with-body --max-time 30 "$url"; then
+              echo "  -> Success: $filepath"
+            else
+              echo "  -> Failed: $url"
+              rm -f "$filepath"
+            fi
+          done
+
+          # 列出下载结果
+          echo ""
+          echo "Downloaded files:"
+          ls -la img/Friend/ || echo "No files downloaded"
+
+      - name: Commit & Push changes
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+
+          # 暂存所有下载的图片
+          git add img/Friend/
+
+          # 没有变更就跳过提交
+          if git diff --cached --quiet; then
+            echo "No changes, skip commit."
+          else
+            echo "Committing changes..."
+            git commit -m "🤖 Auto download friend avatars $(date +'%Y-%m-%d')"
+            git push
+          fi

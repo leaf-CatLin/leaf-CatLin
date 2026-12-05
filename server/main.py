@@ -1,4 +1,4 @@
-﻿import os
+import os
 import random
 import requests
 from datetime import datetime, timezone
@@ -19,6 +19,9 @@ app = Flask(__name__)
 base = 'path/base.html'
 webside = os.environ.get('CRAZYING_SITE_DOMAIN', 'leaf-catlin.com')
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+# 仓库根目录：img./assets. 两子域的完整内容合并到仓库根 img/ 与 assets/，
+# Vercel 通过 includeFiles 一并打包，运行时从这里读取（BASE_DIR 是 server/）
+REPO_ROOT = os.path.dirname(BASE_DIR)
 
 # ---------------------------------------------------------------------------
 # 静态资源域名 / 版本号
@@ -35,15 +38,20 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 #                          也兼容 SELF_WEBSITE_DATABASE_URL / SELF_WEBSITE_POSTGRES_URL
 # ---------------------------------------------------------------------------
 SITE = os.environ.get('CRAZYING_SITE_BASE', 'https://leaf-catlin.com').rstrip('/')
+# 主站自己的 CSS / JS / 字体仍由 server/static 提供（/CSS、/JS、/font 路由），故 ASSETS 默认空，
+# 模板里 {{ ASSETS }} 拼出的 /CSS /JS 路径不变；assets 仓库合并在根 assets/（经 /assets 路由），
+# 图片统一引合并后的 img 仓库目录（/img 路由 -> 仓库根 img/），IMG 默认 /img
 ASSETS = os.environ.get('CRAZYING_ASSETS_BASE', '').rstrip('/')
-IMG = os.environ.get('CRAZYING_IMG_BASE', '').rstrip('/')
+IMG = os.environ.get('CRAZYING_IMG_BASE', '/img').rstrip('/')
 API = os.environ.get('CRAZYING_API_BASE', '').rstrip('/')
-# 歌单音频体积太大（单个约 1.8MB，共 11 个），暂不进仓库，仍走旧 CDN
-AUDIO = os.environ.get('CRAZYING_AUDIO_BASE', 'https://assets.crazying-dev.top').rstrip('/')
+# 歌单音频（11 个 mp3）已随 assets 仓库合并进本仓库根目录 assets/audio，
+# 走同域 /assets/audio/...；如仍配置 CRAZYING_AUDIO_BASE 则以其为准
+AUDIO = os.environ.get('CRAZYING_AUDIO_BASE', '/assets').rstrip('/')
 STATUS_API = os.environ.get('CRAZYING_STATUS_API', 'https://www.yjlt.top/api/status-log')
 ASSETS_VER = os.environ.get('CRAZYING_ASSETS_VER', '30')
 
-# 静态资源目录：CSS / JS / 字体 / 头像图片 / 其它图片，都已合并进本仓库 server/static
+# 静态资源目录：主站自有的 CSS / JS / 字体 / 旧头像（server/static，经 /CSS、/JS、/font、/leaf-catlin.com 路由）
+# 注意：img./assets. 两子域合并来的内容在仓库根 img/ 与 assets/（经 /img、/assets 路由），见下方路由
 STATIC_DIR = os.path.join(BASE_DIR, 'static')
 
 # 注入模板全局变量：模板里直接写 {{ ASSETS }} / {{ IMG }} / {{ API }} / {{ ASSETS_VER }}
@@ -313,8 +321,9 @@ def statsGet():
 
 #page.py end
 
-# 静态资源：原来分散在 assets / img 两个子域名，现已合并进 server/static，
-# 对外仍是同域路径 /CSS、/JS、/font、/leaf-catlin.com、/other
+# 静态资源：
+#  - assets / img 两个子域名内容已合并进本仓库根目录 assets/ 与 img/（见 /assets、/img 路由）
+#  - 主站自有的历史静态文件仍在 server/static，经 /CSS、/JS、/font、/leaf-catlin.com、/other 路由对外
 @app.route('/CSS/<path:filename>')
 def static_css(filename):
 	return send_from_directory(os.path.join(STATIC_DIR, 'CSS'), filename)
@@ -340,6 +349,21 @@ def static_other(filename):
 	return send_from_directory(os.path.join(STATIC_DIR, 'other'), filename)
 
 
+# 已停用的 img、assets 两个静态子域，其内容已合并进本仓库：
+#   img 仓库内容    -> 仓库根 img/    （对外 /img/...）
+#   assets 仓库内容 -> 仓库根 assets/ （对外 /assets/...）
+# 这里把 /img 与 /assets 路由到合并目录，旧子域的全部 URL 不变地落到主站同域。
+# 注：要保证 Vercel 打包时包含这两个目录（见 vercel.json 的 includeFiles 配置）。
+@app.route('/img/<path:filename>')
+def static_merged_img(filename):
+	return send_from_directory(os.path.join(REPO_ROOT, 'img'), filename)
+
+
+@app.route('/assets/<path:filename>')
+def static_merged_assets(filename):
+	return send_from_directory(os.path.join(REPO_ROOT, 'assets'), filename)
+
+
 @app.route('/favicon.ico')
 def favicon():
 	return send_from_directory(os.path.join(STATIC_DIR, 'leaf-catlin.com'), 'favicon.ico')
@@ -351,12 +375,12 @@ def bg():
 	if (Type is None) or (Type not in ['pc', 'mobile']):
 		return abort(400)
 	if Type == 'pc':
-		file = get_random_file(os.path.join(BASE_DIR, 'img', 'bg', 'pc'))
+		file = get_random_file(os.path.join(REPO_ROOT, 'img', 'crazying-dev.top', 'bg', 'pc'))
 		if file is None:
 			return abort(500)
 		return send_file(file, mimetype='image/webp')
 	elif Type == 'mobile':
-		file = get_random_file(os.path.join(BASE_DIR, 'img', 'bg', 'mobile'))
+		file = get_random_file(os.path.join(REPO_ROOT, 'img', 'crazying-dev.top', 'bg', 'mobile'))
 		if file is None:
 			return abort(500)
 		return send_file(file, mimetype='image/webp')

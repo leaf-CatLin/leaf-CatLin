@@ -1,0 +1,61 @@
+name: Update GitHub Avatar
+
+on:
+  schedule:
+    - cron: "0 2 * * *"  # 每天凌晨2点运行
+  workflow_dispatch:      # 支持手动触发
+
+permissions:
+  # 关键！给Action完整读写仓库权限
+  contents: write
+
+env:
+  # 消除Node.js 20弃用警告
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install ImageMagick
+        run: sudo apt install -y imagemagick
+
+      - name: Prepare folder & download avatar
+        run: |
+          # 改成你的GitHub用户名
+          GITHUB_USER="crazying-dev"
+          # 头像在合并后的主仓库有两份：
+          #  - img/crazying-dev.top/        （旧 img 子域 URL 保持 /img/crazying-dev.top/...）
+          #  - server/static/leaf-catlin.com/（主站实际使用的 /leaf-catlin.com、/favicon.ico）
+          mkdir -p img/crazying-dev.top server/static/leaf-catlin.com
+          
+          curl -L "https://github.com/${GITHUB_USER}.png" -o raw-avatar.png
+
+          # 生成favicon（两处都更新）
+          convert raw-avatar.png -resize 48x48 -define icon:auto-resize=48,32,16 img/crazying-dev.top/favicon.ico
+          cp img/crazying-dev.top/favicon.ico server/static/leaf-catlin.com/favicon.ico
+          # 生成me.png（两处都更新）
+          cp raw-avatar.png img/crazying-dev.top/me.png
+          cp raw-avatar.png server/static/leaf-catlin.com/me.png
+          
+          rm -f raw-avatar.png
+
+      - name: Commit & Push changes
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+
+          git add img/crazying-dev.top/me.png img/crazying-dev.top/favicon.ico server/static/leaf-catlin.com/me.png server/static/leaf-catlin.com/favicon.ico
+          
+          # 没有变更就跳过提交，避免报错
+          git diff --cached --quiet || {
+            git commit -m "🤖 Auto update avatar $(date +'%Y-%m-%d')"
+            git push
+          }
