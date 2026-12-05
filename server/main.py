@@ -48,7 +48,7 @@ API = os.environ.get('CRAZYING_API_BASE', '').rstrip('/')
 # 走同域 /assets/audio/...；如仍配置 CRAZYING_AUDIO_BASE 则以其为准
 AUDIO = os.environ.get('CRAZYING_AUDIO_BASE', '/assets').rstrip('/')
 STATUS_API = os.environ.get('CRAZYING_STATUS_API', 'https://www.yjlt.top/api/status-log')
-ASSETS_VER = os.environ.get('CRAZYING_ASSETS_VER', '30')
+ASSETS_VER = os.environ.get('CRAZYING_ASSETS_VER', '31')
 
 # 静态资源目录：主站自有的 CSS / JS / 字体 / 旧头像（server/static，经 /CSS、/JS、/font、/leaf-catlin.com 路由）
 # 注意：img./assets. 两子域合并来的内容在仓库根 img/ 与 assets/（经 /img、/assets 路由），见下方路由
@@ -57,6 +57,36 @@ STATIC_DIR = os.path.join(BASE_DIR, 'static')
 # 注入模板全局变量：模板里直接写 {{ ASSETS }} / {{ IMG }} / {{ API }} / {{ ASSETS_VER }}
 app.jinja_env.globals.update(ASSETS=ASSETS, IMG=IMG, API=API, AUDIO=AUDIO,
 							 STATUS_API=STATUS_API, ASSETS_VER=ASSETS_VER)
+
+
+# ---------------------------------------------------------------------------
+# 缓存策略：
+#   - 带版本号（?v=...）的静态资源：一年强缓存 immutable（版本号变化即换 URL）
+#   - 不带版本号的静态文件（图片 / 字体 / 音频）：短缓存 + 协商缓存（ETag/Last-Modified）
+#   - HTML 页面 / JSON API / /bg 随机图：no-cache，保证内容与状态即时更新
+# ---------------------------------------------------------------------------
+_CACHEABLE_PREFIXES = ('/CSS/', '/JS/', '/font/', '/img/', '/assets/',
+					   '/leaf-catlin.com/', '/other/')
+_NO_CACHE_EXACT = {'/', '', '/work', '/post', '/friend', '/SendEmail',
+				   '/stats', '/rss.xml', '/favicon.ico', '/api/friend',
+				   '/api/work', '/api/post'}
+
+
+@app.after_request
+def add_cache_headers(resp):
+	path = request.path
+	if path.startswith(_CACHEABLE_PREFIXES):
+		if request.query_string:
+			resp.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+		else:
+			resp.headers['Cache-Control'] = 'public, max-age=86400'
+	elif path.startswith('/bg') or path.startswith('/api/') or path in _NO_CACHE_EXACT \
+			or path.endswith('.html'):
+		resp.headers['Cache-Control'] = 'no-cache'
+	else:
+		# 其他静态文件（如 /favicon.ico）
+		resp.headers['Cache-Control'] = 'public, max-age=3600'
+	return resp
 
 
 def content_dsn():

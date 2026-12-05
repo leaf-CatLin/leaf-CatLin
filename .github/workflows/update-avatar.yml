@@ -30,7 +30,7 @@ jobs:
       - name: Prepare folder & download avatar
         run: |
           # 改成你的GitHub用户名
-          GITHUB_USER="crazying-dev"
+          GITHUB_USER="leaf-catlin"
           # 头像在合并后的主仓库有两份：
           #  - img/crazying-dev.top/        （旧 img 子域 URL 保持 /img/crazying-dev.top/...）
           #  - server/static/leaf-catlin.com/（主站实际使用的 /leaf-catlin.com、/favicon.ico）
@@ -38,14 +38,25 @@ jobs:
           
           curl -L "https://github.com/${GITHUB_USER}.png" -o raw-avatar.png
 
+          # 头像居中修复：GitHub 原头像人物视觉中心偏右下约（+3, -18）px，
+          # 直接使用会让首页圆环装饰与人物不对齐。
+          # 统一缩放到 449x449 后整体平移（白底）使人物中心对齐画布中心，
+          # 平移量由本地实测标定（对齐后内容中心 224.2,224.2），
+          # 与 server/static 现有 me.png 的手工校正保持一致。
+          convert raw-avatar.png -resize 449x449! raw-449.png
+          convert -size 449x449 xc:white bg-449.png
+          composite -geometry +3-18 raw-449.png bg-449.png me-shifted.png
+          # me.png 实际以 JPEG(q82) 编码保存，保持接近原体积（约 14KB）
+          convert me-shifted.png -quality 82 me-final.jpg
+
           # 生成favicon（两处都更新）
-          convert raw-avatar.png -resize 48x48 -define icon:auto-resize=48,32,16 img/crazying-dev.top/favicon.ico
+          convert me-shifted.png -resize 48x48 -define icon:auto-resize=48,32,16 img/crazying-dev.top/favicon.ico
           cp img/crazying-dev.top/favicon.ico server/static/leaf-catlin.com/favicon.ico
           # 生成me.png（两处都更新）
-          cp raw-avatar.png img/crazying-dev.top/me.png
-          cp raw-avatar.png server/static/leaf-catlin.com/me.png
-          
-          rm -f raw-avatar.png
+          cp me-final.jpg img/crazying-dev.top/me.png
+          cp me-final.jpg server/static/leaf-catlin.com/me.png
+
+          rm -f raw-avatar.png raw-449.png bg-449.png me-shifted.png me-final.jpg
 
       - name: Commit & Push changes
         run: |
